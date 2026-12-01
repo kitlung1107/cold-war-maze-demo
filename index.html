@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+		<title>高中歷史科冷戰溫習遊戲(迷宮間諜)</title>
+		<style>
+html, body, #canvas {
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+body {
+	color: white;
+	background-color: black;
+	overflow: hidden;
+	touch-action: none;
+}
+
+#canvas {
+	display: block;
+}
+
+#canvas:focus {
+	outline: none;
+}
+
+#status, #status-splash, #status-progress {
+	position: absolute;
+	left: 0;
+	right: 0;
+}
+
+#status, #status-splash {
+	top: 0;
+	bottom: 0;
+}
+
+#status {
+	background-color: #242424;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	align-items: center;
+	visibility: hidden;
+}
+
+#status-splash {
+	max-height: 100%;
+	max-width: 100%;
+	margin: auto;
+}
+
+#status-splash.show-image--false {
+	display: none;
+}
+
+#status-splash.fullsize--true {
+	height: 100%;
+	width: 100%;
+	object-fit: contain;
+}
+
+#status-splash.use-filter--false {
+	image-rendering: pixelated;
+}
+
+#status-progress, #status-notice {
+	display: none;
+}
+
+#status-progress {
+	bottom: 10%;
+	width: 50%;
+	margin: 0 auto;
+}
+
+#status-notice {
+	background-color: #5b3943;
+	border-radius: 0.5rem;
+	border: 1px solid #9b3943;
+	color: #e0e0e0;
+	font-family: 'Noto Sans', 'Droid Sans', Arial, sans-serif;
+	line-height: 1.3;
+	margin: 0 2rem;
+	overflow: hidden;
+	padding: 1rem;
+	text-align: center;
+	z-index: 1;
+}
+		</style>
+		<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
+<link rel="manifest" href="site.webmanifest">
+<meta name="theme-color" content="#0b131d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+body{background:#0b131d!important}#status{background:#0b131d!important;color:#e4b66c!important}
+#cw-fullscreen-help[hidden]{display:none!important}
+#cw-fullscreen-help{position:fixed;inset:0;z-index:101;background:#000b;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}
+#cw-fullscreen-card{box-sizing:border-box;width:min(100%,480px);max-height:90%;overflow:auto;background:#111e28;color:#e8e4d5;border:1px solid #e4b66c;border-radius:12px;padding:20px;font:17px/1.6 sans-serif}
+#cw-fullscreen-card li{margin-bottom:12px}#cw-fullscreen-card button{margin-top:8px}#cw-fullscreen-card h2{font-size:22px;margin:0 0 12px}#cw-fullscreen-card button{min-height:44px;padding:8px 20px;font:inherit}
+</style>
+<script>
+(function(){
+  function prepareAudio(){
+    try {
+      if(navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback';
+    } catch(error) { /* Older browsers may not support changing the session. */ }
+  }
+  document.addEventListener('pointerdown',prepareAudio,true);
+  document.addEventListener('touchend',prepareAudio,true);
+  document.addEventListener('keydown',prepareAudio,true);
+})();
+</script>
+<script>
+var cwInstallPrompt=null;
+window.addEventListener('beforeinstallprompt',function(event){event.preventDefault();cwInstallPrompt=event;window.dispatchEvent(new Event('cw-install-ready'));});
+document.addEventListener('DOMContentLoaded',function(){
+  var root=document.documentElement;
+  var overlay=document.createElement('div');
+  overlay.id='cw-fullscreen-help';overlay.hidden=true;
+  var card=document.createElement('section');
+  card.id='cw-fullscreen-card';card.setAttribute('role','dialog');card.setAttribute('aria-modal','true');card.setAttribute('aria-labelledby','cw-fullscreen-title');
+  var title=document.createElement('h2');title.id='cw-fullscreen-title';title.textContent='全螢幕遊玩';
+  var message=document.createElement('p');
+  var close=document.createElement('button');close.type='button';close.textContent='返回遊戲';
+  var enter=document.createElement('button');enter.type='button';enter.textContent='開啟全螢幕';enter.hidden=true;enter.style.marginRight='12px';
+  var install=document.createElement('button');install.type='button';install.textContent='設定全螢幕';install.style.marginRight='12px';
+  var steps=document.createElement('ol');steps.hidden=true;
+  var offered=false;
+  var interaction=0;
+  // iPad fullscreen touch interaction can trigger Safari's typing protection.
+  // Use the Home Screen web app flow on Apple mobile devices instead.
+  function appleMobile(){return /iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);}
+  function canFullscreen(){return !appleMobile()&&!!(root.requestFullscreen||root.webkitRequestFullscreen)&&document.fullscreenEnabled!==false&&document.webkitFullscreenEnabled!==false;}
+  window.cwFullscreenPromptOpen=false;
+  card.append(title,message,steps,enter,install,close);overlay.append(card);document.body.append(overlay);
+  function standalone(){return navigator.standalone===true||window.matchMedia('(display-mode: standalone)').matches||window.matchMedia('(display-mode: fullscreen)').matches;}
+  function focusGame(){var canvas=document.getElementById('canvas');if(canvas)canvas.focus();}
+  function dismiss(){interaction++;overlay.hidden=true;window.cwFullscreenPromptOpen=false;focusGame();}
+  function help(failed){
+    enter.hidden=true;close.textContent='返回遊戲';steps.replaceChildren();steps.hidden=false;
+    title.textContent='加入主畫面遊玩';
+    var apple=appleMobile();
+    message.textContent=apple?'加入後，從主畫面圖示開啟，遊戲畫面更大。iPhone／iPad 需要你手動完成以下步驟：':(failed?'未能開啟全螢幕，可改用主畫面 App 遊玩。':'可嘗試加入主畫面，下次點遊戲圖示開啟；如瀏覽器沒有此選項，請用 Safari、Chrome 或 Edge 開啟本遊戲。');
+    var instructions=apple?['在 Safari 開啟本遊戲，點「分享」（方框向上箭嘴；可能在「⋯」選單內）。','選「加入主畫面」，如有「以網頁 App 開啟」，保持開啟，再點「加入」。','回到手機主畫面，點「冷戰迷宮」圖示開始。']:['打開瀏覽器選單「⋮」或「⋯」。','選「安裝應用程式」或「加入主畫面」（如有提供），並確認。','完成後，從主畫面的「冷戰迷宮」圖示開啟；畫面模式視乎瀏覽器支援。'];
+    instructions.forEach(function(text){var li=document.createElement('li');li.textContent=text;steps.append(li);});
+    install.hidden=!cwInstallPrompt;install.textContent='加入主畫面';
+    overlay.hidden=false;window.cwFullscreenPromptOpen=true;(install.hidden?close:install).focus();
+  }
+  install.addEventListener('click',async function(){
+    if(!cwInstallPrompt){help(false);return;}
+    var prompt=cwInstallPrompt;cwInstallPrompt=null;install.disabled=true;var ticket=++interaction;
+    try{await prompt.prompt();await prompt.userChoice;if(ticket===interaction)dismiss();}
+    catch(error){if(ticket===interaction)help(false);}
+    finally{install.disabled=false;}
+  });
+  window.addEventListener('cw-install-ready',function(){if(!overlay.hidden){install.hidden=false;install.textContent='加入主畫面';}});
+  window.addEventListener('appinstalled',function(){cwInstallPrompt=null;dismiss();});
+  window.cwRequestFullscreen=function(){
+    if(document.fullscreenElement||document.webkitFullscreenElement||standalone()){dismiss();return;}
+    var request=root.requestFullscreen||root.webkitRequestFullscreen;
+    if(!canFullscreen()){if(cwInstallPrompt){install.click();}else{help(false);}return;}
+    var ticket=++interaction;
+    try{var result=request.call(root);if(result&&result.catch)result.catch(function(){if(ticket===interaction)help(true);});}
+    catch(error){if(ticket===interaction)help(true);}
+  };
+  window.cwOfferFullscreen=function(){
+    if(offered)return false;
+    offered=true;
+    if(document.fullscreenElement||document.webkitFullscreenElement||standalone())return false;
+    title.textContent='全螢幕遊玩';steps.hidden=true;install.hidden=false;install.textContent=cwInstallPrompt?'加入主畫面':(canFullscreen()?'加入主畫面指引':'設定全螢幕');
+    message.textContent=appleMobile()?'為避免 iPad／iPhone 的全螢幕輸入提示，建議加入主畫面後開啟遊戲。按「設定全螢幕」查看步驟，或選「暫時不用」直接遊玩。':canFullscreen()?'建議使用全螢幕，睇題目更清楚，操作更方便。之後亦可在暫停選單開啟。':(cwInstallPrompt?'此瀏覽器無法直接全螢幕。按「加入主畫面」開啟安裝視窗。':'此瀏覽器無法直接全螢幕。按「設定全螢幕」查看加入主畫面的步驟；實際畫面視乎瀏覽器支援。');
+    enter.hidden=!canFullscreen();close.textContent='暫時不用';overlay.hidden=false;
+    window.cwFullscreenPromptOpen=true;(enter.hidden?install:enter).focus();return true;
+  };
+  enter.addEventListener('click',function(){enter.hidden=true;window.cwRequestFullscreen();});
+  document.addEventListener('fullscreenchange',function(){if(document.fullscreenElement)dismiss();});
+  document.addEventListener('webkitfullscreenchange',function(){if(document.webkitFullscreenElement)dismiss();});
+  close.addEventListener('click',dismiss);
+  overlay.addEventListener('click',function(event){if(event.target===overlay)dismiss();});
+  overlay.addEventListener('keydown',function(event){if(event.key==='Escape'){event.preventDefault();event.stopPropagation();dismiss();}else if(event.key==='Tab'){event.preventDefault();var buttons=[enter,install,close].filter(function(button){return !button.hidden&&!button.disabled;});var index=buttons.indexOf(document.activeElement);buttons[(index+(event.shiftKey?-1:1)+buttons.length)%buttons.length].focus();}});
+
+});
+</script>
+	</head>
+	<body>
+		<canvas id="canvas">
+			Your browser does not support the canvas tag.
+		</canvas>
+
+		<noscript>
+			Your browser does not support JavaScript.
+		</noscript>
+
+		<div id="status">
+			<img id="status-splash" class="show-image--true fullsize--true use-filter--true" src="index.png" alt="">
+			<progress id="status-progress"></progress>
+			<div id="status-notice"></div>
+		</div>
+
+		<script src="index.js"></script>
+		<script>
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":3092572,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"persistentPaths":[]};
+const GODOT_THREADS_ENABLED = false;
+const engine = new Engine(GODOT_CONFIG);
+
+(function () {
+	const statusOverlay = document.getElementById('status');
+	const statusProgress = document.getElementById('status-progress');
+	const statusNotice = document.getElementById('status-notice');
+
+	let initializing = true;
+	let statusMode = '';
+
+	function setStatusMode(mode) {
+		if (statusMode === mode || !initializing) {
+			return;
+		}
+		if (mode === 'hidden') {
+			statusOverlay.remove();
+			initializing = false;
+			return;
+		}
+		statusOverlay.style.visibility = 'visible';
+		statusProgress.style.display = mode === 'progress' ? 'block' : 'none';
+		statusNotice.style.display = mode === 'notice' ? 'block' : 'none';
+		statusMode = mode;
+	}
+
+	function setStatusNotice(text) {
+		while (statusNotice.lastChild) {
+			statusNotice.removeChild(statusNotice.lastChild);
+		}
+		const lines = text.split('\n');
+		lines.forEach((line) => {
+			statusNotice.appendChild(document.createTextNode(line));
+			statusNotice.appendChild(document.createElement('br'));
+		});
+	}
+
+	function displayFailureNotice(err) {
+		console.error(err);
+		if (err instanceof Error) {
+			setStatusNotice(err.message);
+		} else if (typeof err === 'string') {
+			setStatusNotice(err);
+		} else {
+			setStatusNotice('An unknown error occurred.');
+		}
+		setStatusMode('notice');
+		initializing = false;
+	}
+
+	const missing = Engine.getMissingFeatures({
+		threads: GODOT_THREADS_ENABLED,
+	});
+
+	if (missing.length !== 0) {
+		if (GODOT_CONFIG['serviceWorker'] && GODOT_CONFIG['ensureCrossOriginIsolationHeaders'] && 'serviceWorker' in navigator) {
+			let serviceWorkerRegistrationPromise;
+			try {
+				serviceWorkerRegistrationPromise = navigator.serviceWorker.getRegistration();
+			} catch (err) {
+				serviceWorkerRegistrationPromise = Promise.reject(new Error('Service worker registration failed.'));
+			}
+			// There's a chance that installing the service worker would fix the issue
+			Promise.race([
+				serviceWorkerRegistrationPromise.then((registration) => {
+					if (registration != null) {
+						return Promise.reject(new Error('Service worker already exists.'));
+					}
+					return registration;
+				}).then(() => engine.installServiceWorker()),
+				// For some reason, `getRegistration()` can stall
+				new Promise((resolve) => {
+					setTimeout(() => resolve(), 2000);
+				}),
+			]).then(() => {
+				// Reload if there was no error.
+				window.location.reload();
+			}).catch((err) => {
+				console.error('Error while registering service worker:', err);
+			});
+		} else {
+			// Display the message as usual
+			const missingMsg = 'Error\nThe following features required to run Godot projects on the Web are missing:\n';
+			displayFailureNotice(missingMsg + missing.join('\n'));
+		}
+	} else {
+		setStatusMode('progress');
+		engine.startGame({
+			'onProgress': function (current, total) {
+				if (current > 0 && total > 0) {
+					statusProgress.value = current;
+					statusProgress.max = total;
+				} else {
+					statusProgress.removeAttribute('value');
+					statusProgress.removeAttribute('max');
+				}
+			},
+		}).then(() => {
+			setStatusMode('hidden');
+		}, displayFailureNotice);
+	}
+}());
+		</script>
+	</body>
+</html>
+
